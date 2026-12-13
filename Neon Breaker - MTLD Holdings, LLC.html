@@ -1,0 +1,92 @@
+<html><head><style>* { -webkit-text-size-adjust: 95.33333333333333% !important; }</style><style>
+@font-face {
+  font-family: "Optimistic";
+  font-style: normal;
+  font-weight: 400 600;
+  font-display: swap;
+  src: url("/fonts/OptimisticAI_VF_Optimized.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Optimistic Mono";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("/fonts/OptimisticMono_W_TextRegular.woff2") format("woff2");
+}
+:where(html) {
+  font-family: "Optimistic", system-ui, sans-serif;
+}
+:where(code, pre, kbd, samp) {
+  font-family: "Optimistic Mono", ui-monospace, monospace;
+}
+</style><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Neon Breaker - MTLD Holdings, LLC</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#0a0618;color:#fff;font-family:Arial,sans-serif;text-align:center}
+h1{font-size:42px;margin:18px 0 0;background:linear-gradient(90deg,#ff2d95,#a855f7,#22d3ee,#facc15);-webkit-background-clip:text;background-clip:text;color:transparent}
+p{color:#b8aee0}button{border:0;border-radius:999px;padding:12px 22px;font-weight:800;cursor:pointer;margin:4px}
+.pink{background:#ff2d95;color:#fff;box-shadow:0 0 20px #ff2d95}.cyan{background:#0e2a33;color:#22d3ee;border:1px solid #22d3ee}.yellow{background:#facc15}
+canvas{background:#07031a;border:2px solid #a855f7;border-radius:16px;max-width:96vw;touch-action:none}
+#hud{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin:10px}.card{background:#1d1140;padding:10px 16px;border-radius:12px}
+.ballbtn{background:#1d1140;color:#fff;border:1px solid #444;padding:10px}.ballbtn.on{border-color:#22d3ee;box-shadow:0 0 12px #22d3ee}
+</style></head><body>
+<div>MTLD HOLDINGS, LLC PRESENTS</div><h1>NEON BREAKER</h1><p>Play Free. Beat The High Score. Break every glowing brick. Don't let the ball fall.</p>
+<div id="hud"><div class="card">SCORE<br><b id="score">0</b></div><div class="card">BEST<br><b id="best">0</b></div><div class="card">LEVEL<br><b id="level">1 / 10</b></div><div class="card">LIVES<br><b id="lives">❤️❤️❤️</b></div><div class="card">COMBO<br><b id="combo">x1</b></div></div>
+<div><button class="pink" onclick="startGame()">▶ PLAY NOW / START</button>
+<button class="cyan" onclick="togglePause()">⏸ PAUSE</button>
+<button class="cyan" onclick="restart()">↻ RESTART</button>
+<button class="yellow" onclick="testSound()">🔊 TEST SOUND</button>
+<button class="cyan" id="soundBtn" onclick="toggleSound()">SOUND: ON 🔊</button></div>
+<div style="margin:10px">Ball: <span id="ballName">Classic Neon Ball ●</span> &nbsp;
+<button class="ballbtn on" onclick="pickBall('classic','Classic Neon Ball ●',this)">● Classic</button>
+<button class="ballbtn" onclick="pickBall('fire','Fireball 🔥',this)">🔥 Fire</button>
+<button class="ballbtn" onclick="pickBall('soccer','Soccer ⚽',this)">⚽ Soccer</button>
+<button class="ballbtn" onclick="pickBall('galaxy','Galaxy 🌌',this)">🌌 Galaxy</button>
+</div>
+<div>Difficulty: <button class="ballbtn" onclick="setDiff(4,this)">CHILL</button><button class="ballbtn on" onclick="setDiff(6,this)">CLASSIC</button><button class="ballbtn" onclick="setDiff(9,this)">TURBO</button></div>
+<p id="msg">Tap START, then tap the game to launch. Move with mouse / finger / arrow keys.</p>
+<canvas id="c" width="800" height="520"></canvas>
+<p>Power-ups: Expand • Multi-Ball • Slow • Shield • Fire — catch the falling capsules!</p>
+<script>
+let cv=document.getElementById('c'),ctx=cv.getContext('2d');
+let W=800,H=520, paddle={x:350,w:130,h:14,y:H-40}, balls=[], bricks=[], powers=[], score=0, best=+(localStorage.getItem('nb_best')||0), level=1, lives=3, combo=1, breaks=0, running=false, paused=false, stuck=true, speed=6, ballType='classic', soundOn=true, expandUntil=0, slowUntil=0, fireUntil=0, shield=false, actx=null;
+document.getElementById('best').textContent=best;
+function audio(){ if(!actx){ try{actx=new (window.AudioContext||window.webkitAudioContext)()}catch(e){} } if(actx&&actx.state==='suspended') actx.resume(); return actx; }
+function beep(f,d=0.1,type='square',v=0.25){ if(!soundOn) return; try{ let a=audio(); if(!a) return; let o=a.createOscillator(), g=a.createGain(); o.type=type; o.frequency.value=f; g.gain.value=v; o.connect(g); g.connect(a.destination); o.start(); o.stop(a.currentTime+d);}catch(e){} }
+function testSound(){ audio(); beep(523,.15,'sine',.35); setTimeout(()=>beep(659,.15,'sine',.35),160); setTimeout(()=>beep(784,.25,'sine',.35),320); }
+function toggleSound(){ soundOn=!soundOn; document.getElementById('soundBtn').textContent=soundOn?'SOUND: ON 🔊':'SOUND: OFF 🔇'; if(soundOn) testSound(); }
+document.addEventListener('pointerdown',()=>audio(),{once:false}); document.addEventListener('keydown',()=>audio());
+function buildLevel(){ bricks=[]; let colors=['#ff2d95','#a855f7','#22d3ee','#facc15','#4ade80']; for(let r=0;r<5;r++) for(let c=0;c<8;c++){ let steel=(level>=3 && Math.random()<0.08), cracked=(level>=2 && !steel && Math.random()<0.15); bricks.push({x:20+c*95,y:30+r*36,w:85,h:24,color:steel?'#888':colors[r],hp:cracked?2:1,max:2,steel:steel,alive:true}); } }
+function resetBall(){ balls=[{x:paddle.x+paddle.w/2,y:paddle.y-12,vx:0,vy:0,r:10}]; stuck=true; }
+function startGame(){ audio(); testSound(); score=0; level=1; lives=3; combo=1; breaks=0; paddle.w=130; buildLevel(); resetBall(); running=true; paused=false; update(); }
+function restart(){ startGame(); }
+function togglePause(){ paused=!paused; document.getElementById('msg').textContent=paused?'Paused — tap Pause again to resume':'Playing!'; }
+function setDiff(s,el){ speed=s; document.querySelectorAll('.ballbtn').forEach(b=>b.classList.remove('on')); }
+function pickBall(t,n,el){ ballType=t; document.getElementById('ballName').textContent=n; document.querySelectorAll('.ballbtn').forEach(b=>b.classList.remove('on')); if(el) el.classList.add('on'); }
+function launch(){ if(!running||!stuck) return; stuck=false; balls.forEach(b=>{ let ang=-Math.PI/3-Math.random()*Math.PI/6; b.vx=Math.cos(ang)*speed; b.vy=Math.sin(ang)*speed; }); beep(600,.12,'sine',.3); }
+function update(){ document.getElementById('score').textContent=score; document.getElementById('best').textContent=best; document.getElementById('level').textContent=level+' / 10'; document.getElementById('lives').textContent='❤️'.repeat(Math.max(0,lives)); document.getElementById('combo').textContent='x'+combo; }
+function drawBall(b){ ctx.save(); ctx.shadowBlur=18; ctx.shadowColor='#22d3ee'; if(ballType==='fire'){ctx.font='24px Arial'; ctx.fillText('🔥',b.x-12,b.y+8);} else if(ballType==='soccer'){ctx.font='24px Arial'; ctx.fillText('⚽',b.x-12,b.y+8);} else if(ballType==='galaxy'){ctx.font='24px Arial'; ctx.fillText('🌌',b.x-12,b.y+8);} else {ctx.fillStyle='#22d3ee'; ctx.beginPath(); ctx.arc(b.x,b.y,b.r,0,7); ctx.fill();} ctx.restore(); }
+function loop(){ requestAnimationFrame(loop); if(!running||paused) return; ctx.clearRect(0,0,W,H); ctx.strokeStyle='rgba(255,255,255,0.06)'; for(let i=0;i<W;i+=40){ctx.beginPath();ctx.moveTo(i,0);ctx.lineTo(i,H);ctx.stroke()} for(let i=0;i<H;i+=40){ctx.beginPath();ctx.moveTo(0,i);ctx.lineTo(W,i);ctx.stroke()}
+ let now=Date.now(); if(now>expandUntil) paddle.w=130;
+ bricks.forEach(br=>{ if(!br.alive) return; ctx.save(); ctx.shadowBlur=12; ctx.shadowColor=br.color; ctx.fillStyle=br.color; ctx.globalAlpha=br.steel?0.9:1; ctx.fillRect(br.x,br.y,br.w,br.h); if(br.hp===2){ctx.fillStyle='rgba(0,0,0,.4)'; ctx.fillRect(br.x,br.y,br.w,6);} ctx.restore(); });
+ // powers
+ powers.forEach((p,i)=>{ p.y+=2.5; ctx.fillStyle='#facc15'; ctx.fillRect(p.x-14,p.y-10,28,20); ctx.fillStyle='#000'; ctx.font='11px Arial'; ctx.fillText(p.type,p.x-12,p.y+4); if(p.y>paddle.y && p.x>paddle.x && p.x<paddle.x+paddle.w){ applyPower(p.type); powers.splice(i,1); } if(p.y>H) powers.splice(i,1); });
+ // paddle
+ ctx.fillStyle='#ff2d95'; ctx.shadowBlur=16; ctx.shadowColor='#ff2d95'; ctx.fillRect(paddle.x,paddle.y,paddle.w,paddle.h);
+ if(shield){ ctx.fillStyle='rgba(34,211,238,.5)'; ctx.fillRect(0,H-6,W,6); }
+ balls.forEach((b,bi)=>{ if(stuck){ b.x=paddle.x+paddle.w/2; b.y=paddle.y-12; } else { let sp=(now<slowUntil?0.6:1); b.x+=b.vx*sp; b.y+=b.vy*sp; if(b.x<10||b.x>W-10){b.vx*=-1; beep(200,.06);} if(b.y<10){b.vy*=-1; beep(200,.06);} if(b.y+b.r>=paddle.y && b.y+b.r<=paddle.y+20 && b.x>paddle.x-10 && b.x<paddle.x+paddle.w+10 && b.vy>0){ let rel=(b.x-(paddle.x+paddle.w/2))/(paddle.w/2); b.vx=rel*6; b.vy=-Math.abs(b.vy); beep(400,.07); } } drawBall(b);
+  // bricks collision
+  bricks.forEach(br=>{ if(!br.alive) return; if(b.x>br.x-10&&b.x<br.x+br.w+10&&b.y>br.y-10&&b.y<br.y+br.h+10){ if(br.steel){ if(now>fireUntil) b.vy*=-1; beep(150,.05); } else { br.hp--; if(br.hp<=0){ br.alive=false; score+=10*combo; breaks++; combo=Math.min(9,combo+1); beep(700,.09,'triangle',.3); if(Math.random()<0.18) powers.push({x:br.x+40,y:br.y+20,type:['EXPAND','MULTI','SLOW','SHIELD','FIRE'][Math.floor(Math.random()*5)]}); if(score>best){best=score; localStorage.setItem('nb_best',best);} } else beep(500,.07); if(now<=fireUntil && !br.steel){} else b.vy*=-1; } } });
+  if(b.y>H+20){ balls.splice(bi,1); if(balls.length===0){ if(shield){ shield=false; resetBall(); document.getElementById('msg').textContent='Shield saved you! Tap to launch again.'; } else { lives--; combo=1; beep(120,.3,'sawtooth',.3); if(lives<=0){ running=false; document.getElementById('msg').textContent='Game Over! Score '+score+' — Tap START to play again.'; } else { resetBall(); document.getElementById('msg').textContent='Ball lost! Tap to launch again.'; } } } }
+ });
+ let left=bricks.filter(b=>b.alive&&!b.steel).length;
+ if(running && left===0){ score+=250; if(level>=10){ running=false; document.getElementById('msg').textContent='YOU WIN! Score '+score+' — Tap START to play again.'; beep(523,.15); setTimeout(()=>beep(784,.2),150); } else { level++; buildLevel(); resetBall(); document.getElementById('msg').textContent='Level '+level+'! Tap to launch.'; beep(523,.12); setTimeout(()=>beep(784,.15),130); } }
+ update(); }
+function applyPower(t){ beep(880,.15,'sine',.3); if(t==='EXPAND'){paddle.w=200; expandUntil=Date.now()+12000;} if(t==='MULTI'&&balls.length){ let b=balls[0]; balls.push({x:b.x,y:b.y,vx:3,vy:-5,r:10},{x:b.x,y:b.y,vx:-3,vy:-5,r:10}); } if(t==='SLOW') slowUntil=Date.now()+10000; if(t==='SHIELD') shield=true; if(t==='FIRE') fireUntil=Date.now()+8000; document.getElementById('msg').textContent='Power-up: '+t+'!'; }
+cv.addEventListener('pointerdown',e=>{ audio(); if(stuck) launch(); move(e); });
+cv.addEventListener('pointermove',e=>move(e));
+function move(e){ let r=cv.getBoundingClientRect(); let x=(e.clientX-r.left)*(W/r.width); paddle.x=Math.max(0,Math.min(W-paddle.w,x-paddle.w/2)); }
+document.addEventListener('keydown',e=>{ if(e.key==='ArrowLeft'||e.key==='a') paddle.x=Math.max(0,paddle.x-22); if(e.key==='ArrowRight'||e.key==='d') paddle.x=Math.min(W-paddle.w,paddle.x+22); if(e.key===' '){ e.preventDefault(); if(stuck) launch(); } });
+buildLevel(); resetBall(); loop();
+</script><script>(function(){var loc=location.href.replace(/#.*$/,"");var ATTR_NAMES=["data-product-id","data-productid","data-product_id","product-id","productid","product_id","data-source-entity-id","source-entity-id","source_entity_id","data-product","data-metadata","data-meta"];var DATASET_KEYS=["productId","productid","product_id","sourceEntityId","sourceentityid","source_entity_id","product","metadata","meta"];function readProductId(value){if(typeof value!=="string"||value.length===0)return null;if(/^[0-9]{6,}$/.test(value))return value;var match=value.match(/(?:product(?:_|-)?id|source(?:_|-)?entity(?:_|-)?id)["'=:\s]+([0-9]{6,})/i);return match?match[1]:null}function extractProductId(start){for(var node=start;node&&node!==document.body;node=node.parentElement){for(var i=0;i<ATTR_NAMES.length;i++){var attrValue=node.getAttribute&&node.getAttribute(ATTR_NAMES[i]);var attrProductId=readProductId(attrValue);if(attrProductId)return attrProductId}var dataset=node.dataset||null;if(dataset){for(var j=0;j<DATASET_KEYS.length;j++){var dataValue=dataset[DATASET_KEYS[j]];var dataProductId=readProductId(dataValue);if(dataProductId)return dataProductId}}}return null}function isInlineMediaSlotElement(node){return !!(node&&node.getAttribute&&node.getAttribute("data-clippy-inline-media-slot")!==null)}function findInlineMediaSlot(start){for(var node=start;node&&node!==document.body;node=node.parentElement){if(isInlineMediaSlotElement(node))return node}return null}function readInlineMediaUrl(node){if(!node)return null;return node.getAttribute&&((node.getAttribute("data-clippy-inline-media-url")||node.getAttribute("data-url")||node.getAttribute("data_url")))||node.href||null}function stripHash(url){return String(url).replace(/#.*$/,"")}function urlsMatch(a,b){if(!a||!b)return false;try{return stripHash(new URL(a,loc).href)===stripHash(new URL(b,loc).href)}catch(_){return stripHash(a)===stripHash(b)}}function isFirstPartyReelUrl(value){try{var url=new URL(value,loc);if(url.protocol!=="https:")return false;var host=url.hostname.toLowerCase();var supported=host==="instagram.com"||host.endsWith(".instagram.com")||host==="facebook.com"||host.endsWith(".facebook.com");return supported&&/\/reels?\//i.test(url.pathname)}catch(_){return false}}function isInlineMediaUrlClick(node,href){var slot=findInlineMediaSlot(node);if(!slot)return false;var slotUrl=readInlineMediaUrl(slot);if(slotUrl)return urlsMatch(href,slotUrl);return isFirstPartyReelUrl(href)}function findDataHref(start){for(var node=start;node&&node!==document.body;node=node.parentElement){if(node.getAttribute){var href=node.getAttribute("data-href")||node.getAttribute("data-url");if(href)return{href:href,node:node}}}return null}var nativeOpen=window.open;window.open=function(url){if(parent!==window&&typeof url==="string"&&/^https?:\/\//.test(url)){if(navigator.userActivation&&navigator.userActivation.isActive)parent.postMessage({type:"ecto:usercontent-link-click",href:url},"*");return null}return nativeOpen?nativeOpen.apply(window,arguments):null};document.addEventListener("click",function(e){var target=e.target instanceof Element?e.target:null;if(!target)return;if(parent===window)return;var a=target.closest?target.closest("a[href]"):null;if(a&&a.href&&/^https?:\/\//.test(a.href)&&a.href.replace(/#.*$/,"")!==loc){if(isInlineMediaUrlClick(a,a.href))return;var productId=extractProductId(target)||extractProductId(a);if(productId){e.preventDefault();parent.postMessage({type:"ecto-artifact-link-click",productId:productId},"*");return}e.preventDefault();parent.postMessage({type:"ecto:usercontent-link-click",href:a.href},"*");return}var dataHref=findDataHref(target);if(dataHref&&/^https?:\/\//.test(dataHref.href)&&dataHref.href.replace(/#.*$/,"")!==loc){if(isInlineMediaUrlClick(dataHref.node,dataHref.href))return;e.preventDefault();parent.postMessage({type:"ecto:usercontent-link-click",href:dataHref.href},"*")}},true)})();</script><script>(function(){var FOCUS_TYPE="ecto:artifact-focus-request";var CLOSE_TYPE="ecto:artifact-close-request";function focusArtifactDocument(){var body=document.body;if(!body)return;try{window.focus();}catch(e){}if(!body.hasAttribute("tabindex"))body.setAttribute("tabindex","-1");try{body.focus({preventScroll:true});}catch(e){try{body.focus();}catch(e2){}}}window.addEventListener("message",function(event){if(event.source!==window.parent)return;var data=event.data;if(!data||typeof data!=="object"||data.type!==FOCUS_TYPE)return;if(document.readyState==="loading"){document.addEventListener("DOMContentLoaded",focusArtifactDocument,{once:true});return;}focusArtifactDocument();});window.addEventListener("keydown",function(event){if(event.key!=="Escape")return;window.setTimeout(function(){if(event.defaultPrevented)return;window.parent.postMessage({type:CLOSE_TYPE},"*");},0);});})();</script>
+</body></html>
